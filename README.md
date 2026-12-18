@@ -65,6 +65,21 @@ pip install -r requirements.txt
 
 ```
 
+
+## 🧪 Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests (`tests/`) check every formula against **exact dense linear algebra** on small toy systems
+(uniform |ψ(x)|² so that plain sample means equal quantum expectation values), plus the
+NetKet Lanczos ansatz `ψ_L = (1 + αH)ψ` on a 6-site chain.
+
+Known bugs are encoded as `xfail(strict=True)` tests: they document the issue and will **turn red as
+soon as the bug is fixed**, reminding you to remove the marker. `pytest -ra` lists them with their reason.
+
 ## 📝 License
 
 This project is open-source and available under the [MIT License](https://www.google.com/search?q=LICENSE).

@@ -1,0 +1,13 @@
+# Dépendances pour lancer les tests (pip install -r requirements-dev.txt)
+# NB : requirements.txt contient 'json' (module standard) qui casse pip ; on
+# liste donc ici explicitement ce dont le code a besoin.
+netket>=3.14
+jax>=0.4.30
+flax
+numpy
+scipy
+pandas
+matplotlib
+networkx
+tqdm
+pytest
