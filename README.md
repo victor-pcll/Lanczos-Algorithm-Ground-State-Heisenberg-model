@@ -4,10 +4,6 @@ This project provides a robust numerical framework to study the ground-state pro
 
 ## 🚀 Features
 
-Voici une proposition de section "Features" parfaite pour ton `README.md` sur GitHub, construite à partir des méthodes détaillées dans ton rapport et intégrant les graphiques que nous avons travaillés ensemble.
-
-## 🚀 Features
-
 * **Variational Optimization (VMC):** Implementation of Restricted Boltzmann Machine (RBM) based neural quantum states (NQS) using [NetKet](https://www.netket.org/) to capture ground-state properties, optimized via Stochastic Reconfiguration (SR).
 
 <div align="center">
@@ -40,15 +36,22 @@ Voici une proposition de section "Features" parfaite pour ton `README.md` sur Gi
 ## 📂 Project Structure
 
 ```text
-├── datas/              # Simulation logs and result files
-├── notebook/           # Jupyter notebooks for interactive analysis
-├── assets/             # plots 
+├── datas/                    # Simulation logs and result files
+├── notebook/                 # Jupyter notebooks, one folder per geometry
+│   ├── 1D-chain/  1D-frustrated/  2D-hypercube/  2D-frustrated/
+│   └── 2D-kagome/  2D-triangular/            # work in progress
+├── assets/                   # Figures used in the report / README
 ├── src/
-│   ├── lancoz_alpha_opt.py  # Lanczos ansatz logic
-│   ├── ener_landscape.py    # Energy landscape analysis
-│   └── plot/                # Visualization scripts
-└── requirements.txt         # Dependencies
-
+│   ├── lancoz_alpha_opt.py   # Lanczos ansatz (1 + αH)|ψ⟩ as a NetKet model
+│   ├── ener_landscape.py     # Stochastic reweighting E_L(α) + bootstrap on α_opt
+│   ├── lanczos_krylov.py     # Orthogonalised 2x2 Krylov energy and variance
+│   ├── error_metrics.py      # Jackknife / bootstrap / Taylor error bars on E_L
+│   ├── MC_extrapol.py        # Monte Carlo zero-variance extrapolation
+│   ├── utils.py              # JSON I/O, results table, moving average
+│   └── plot/                 # Visualization scripts
+├── tests/                    # pytest suite
+├── requirements.txt          # Dependencies
+└── requirements-dev.txt      # + test dependencies
 ```
 
 ## 🛠 Prerequisites
@@ -82,7 +85,7 @@ soon as the bug is fixed**, reminding you to remove the marker. `pytest -ra` lis
 
 ## 📝 License
 
-This project is open-source and available under the [MIT License](https://www.google.com/search?q=LICENSE).
+This project is open-source and available under the [MIT License](./LICENSE).
 
 ---
 
