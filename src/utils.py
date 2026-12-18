@@ -37,9 +37,24 @@ def save_simulation_logs(target_dir, n_iterations, e0_array, sigma_e0_array, el_
         
     print(f"Simulation logs successfully saved to: {file_path}")
 
+def _per_site_stats(mean_array, var_array, L):
+    """(x_mean, y_mean, x_std, y_std) per site for one estimator (E0 or EL)."""
+    means = np.asarray(mean_array, dtype=float)
+    variances = np.asarray(var_array, dtype=float)
+    return (
+        np.mean(variances) / L,
+        np.mean(means) / L,
+        np.std(variances, ddof=1) / L,
+        np.std(means, ddof=1) / L,
+    )
+
+
 def load_simulation_data(dossiers, L, verbose=True):
     """
     Parcourt les dossiers, lit les fichiers JSON et extrait les statistiques.
+
+    Chaque run est indexé par le NOM DE SON DOSSIER (deux runs de même
+    ``n_iter`` ne s'écrasent plus). Ordre de X/Y_means : [E0, EL] par dossier.
     """
     toutes_les_simulations = {}
     X_means_list, X_stds_list = [], []
@@ -52,118 +67,28 @@ def load_simulation_data(dossiers, L, verbose=True):
     for dossier in dossiers:
         fichier_config = os.path.join(dossier, "hyperparameters.json")
         fichier_resultats = os.path.join(dossier, "simulation_results.json")
-        
-        if os.path.exists(fichier_config) and os.path.exists(fichier_resultats):
-            with open(fichier_config, "r") as f:
-                config = json.load(f)
-            with open(fichier_resultats, "r") as f:
-                data = json.load(f)
-                
-            n_iter = config.get("n_iter", "inconnu")
-            nom_run = f"Run_{n_iter}"
-            toutes_les_simulations[nom_run] = {
-                "config": config,
-                "data": data
-            }
-            
-            exact_gs_energy_per_site = data["Exact_Energy"] / L
-            
-            # Extraction E0
-            results_e0 = np.array(data["Energy_E0"]["Mean"])
-            results_sigma_e0 = np.array(data["Energy_E0"]["Variance"])
-            x1_m = np.mean(results_sigma_e0) / L
-            y1_m = np.mean(results_e0) / L
-            x1_s = np.std(results_sigma_e0, ddof=1) / L
-            y1_s = np.std(results_e0, ddof=1) / L
-            
-            # Extraction EL
-            el_valides = np.array(data["Energy_EL"]["Mean"])
-            results_sigma_eL = np.array(data["Energy_EL"]["Variance"])
-            x2_m = np.mean(results_sigma_eL) / L
-            y2_m = np.mean(el_valides) / L
-            x2_s = np.std(results_sigma_eL, ddof=1) / L
-            y2_s = np.std(el_valides, ddof=1) / L
 
-            X_means_list.extend([x1_m, x2_m])
-            Y_means_list.extend([y1_m, y2_m])
-            X_stds_list.extend([x1_s, x2_s])
-            Y_stds_list.extend([y1_s, y2_s])
-
-    if verbose:
-        print(f"✅ Loading complete: {len(toutes_les_simulations)} simulations processed!")
-
-    # --- NOUVELLE SÉCURITÉ ---
-    if len(toutes_les_simulations) == 0:
-        raise ValueError("ERREUR : Aucune simulation n'a été chargée ! "
-                         "Vérifie que les dossiers existent et contiennent bien les fichiers JSON.")
-    # -------------------------
-
-    return {
-        "simulations": toutes_les_simulations,
-        "X_means": np.array(X_means_list),
-        "Y_means": np.array(Y_means_list),
-        "X_stds": np.array(X_stds_list),
-        "Y_stds": np.array(Y_stds_list),
-        "exact_gs_energy_per_site": exact_gs_energy_per_site
-    }
-
-def load_simulation_data_J1J2(dossiers, L, verbose=True):
-    """
-    Parcourt les dossiers, lit les fichiers JSON et extrait les statistiques.
-    """
-    toutes_les_simulations = {}
-    X_means_list, X_stds_list = [], []
-    Y_means_list, Y_stds_list = [], []
-    exact_gs_energy_per_site = None
-
-    if verbose:
-        print(f"Loading and processing {len(dossiers)} folders...")
-
-    for dossier in dossiers:
-        fichier_config = os.path.join(dossier, "hyperparameters.json")
-        fichier_resultats = os.path.join(dossier, "simulation_results.json")
-        
-        if os.path.exists(fichier_config) and os.path.exists(fichier_resultats):
-            with open(fichier_config, "r") as f:
-                config = json.load(f)
-            with open(fichier_resultats, "r") as f:
-                data = json.load(f)
-                
-            # CORRECTION 1 : Utiliser le nom du dossier comme clé pour éviter les écrasements
-            nom_run = os.path.basename(os.path.normpath(dossier))
-            
-            toutes_les_simulations[nom_run] = {
-                "config": config,
-                "data": data
-            }
-            
-            exact_gs_energy_per_site = data["Exact_Energy"] / L
-            
-            # Extraction E0
-            results_e0 = np.array(data["Energy_E0"]["Mean"])
-            results_sigma_e0 = np.array(data["Energy_E0"]["Variance"])
-            x1_m = np.mean(results_sigma_e0) / L
-            y1_m = np.mean(results_e0) / L
-            x1_s = np.std(results_sigma_e0, ddof=1) / L
-            y1_s = np.std(results_e0, ddof=1) / L
-            
-            # Extraction EL
-            el_valides = np.array(data["Energy_EL"]["Mean"])
-            results_sigma_eL = np.array(data["Energy_EL"]["Variance"])
-            x2_m = np.mean(results_sigma_eL) / L
-            y2_m = np.mean(el_valides) / L
-            x2_s = np.std(results_sigma_eL, ddof=1) / L
-            y2_s = np.std(el_valides, ddof=1) / L
-
-            X_means_list.extend([x1_m, x2_m])
-            Y_means_list.extend([y1_m, y2_m])
-            X_stds_list.extend([x1_s, x2_s])
-            Y_stds_list.extend([y1_s, y2_s])
-            
-        # CORRECTION 2 : Avertir si des fichiers manquent
-        else:
+        if not (os.path.exists(fichier_config) and os.path.exists(fichier_resultats)):
             if verbose:
                 print(f"⚠️  Dossier ignoré (fichiers JSON manquants) : {dossier}")
+            continue
+
+        with open(fichier_config, "r") as f:
+            config = json.load(f)
+        with open(fichier_resultats, "r") as f:
+            data = json.load(f)
+
+        nom_run = os.path.basename(os.path.normpath(dossier))
+        toutes_les_simulations[nom_run] = {"config": config, "data": data}
+
+        exact_gs_energy_per_site = data["Exact_Energy"] / L
+
+        for key in ("Energy_E0", "Energy_EL"):
+            x_m, y_m, x_s, y_s = _per_site_stats(data[key]["Mean"], data[key]["Variance"], L)
+            X_means_list.append(x_m)
+            Y_means_list.append(y_m)
+            X_stds_list.append(x_s)
+            Y_stds_list.append(y_s)
 
     if verbose:
         print(f"✅ Loading complete: {len(toutes_les_simulations)} simulations processed!")
@@ -181,65 +106,69 @@ def load_simulation_data_J1J2(dossiers, L, verbose=True):
         "exact_gs_energy_per_site": exact_gs_energy_per_site
     }
 
+
+def load_simulation_data_J1J2(dossiers, L, verbose=True):
+    """Alias conservé pour les notebooks J1-J2 (identique à load_simulation_data)."""
+    return load_simulation_data(dossiers, L, verbose=verbose)
+
 def create_results_table(data_dict, L):
+    """Tableau récapitulatif (énergies et variances PAR SITE) de chaque run.
+
+    - ``sem`` : erreur standard de la moyenne sur les ``n`` répétitions MC
+      indépendantes, std(E_i, ddof=1) / (L sqrt(n)).
+    - ``energy zero-var`` : extrapolation linéaire à variance nulle à partir
+      des deux points (var VMC, E VMC) et (var lanczos, E lanczos).
+    """
     table_data = []
-    
-    # Parcourir chaque simulation chargée dans le dictionnaire
+
     for run_name, sim_info in data_dict["simulations"].items():
         config = sim_info["config"]
         data = sim_info["data"]
-        
-        # 1. vmc_it
+
         vmc_it = config.get("n_iter", run_name)
-        
-        # Extraction des arrays
-        e0_array = np.array(data["Energy_E0"]["Mean"])
-        var0_array = np.array(data["Energy_E0"]["Variance"])
-        el_array = np.array(data["Energy_EL"]["Mean"])
-        varL_array = np.array(data["Energy_EL"]["Variance"])
-        
-        # 2. Energy VMC (Moyenne par site)
+
+        e0_array = np.asarray(data["Energy_E0"]["Mean"], dtype=float)
+        var0_array = np.asarray(data["Energy_E0"]["Variance"], dtype=float)
+        el_array = np.asarray(data["Energy_EL"]["Mean"], dtype=float)
+        varL_array = np.asarray(data["Energy_EL"]["Variance"], dtype=float)
+
         n = len(e0_array)
         e0_mean = np.mean(e0_array) / L
         var0_mean = np.mean(var0_array) / L
-        sem_e0 = np.sqrt(var0_mean) / (np.sqrt(n)) if n > 1 else 0  
-        
-        # 3. Energy Lanczos (Moyenne par site)
+        sem_e0 = np.std(e0_array, ddof=1) / (L * np.sqrt(n)) if n > 1 else np.nan
+
         el_mean = np.mean(el_array) / L
         varL_mean = np.mean(varL_array) / L
-        sem_el = np.sqrt(varL_mean) / (np.sqrt(n)) if n > 1 else 0  
-        
-        # 4. Energy Project avec Zero Variance (Extrapolation linéaire 2 points)
-        # Formule : E_proj = E0 - pente * Var0  (où pente = (EL - E0) / (VarL - Var0))
+        sem_el = np.std(el_array, ddof=1) / (L * np.sqrt(n)) if n > 1 else np.nan
+
+        # E = E_proj + slope * var  ->  E_proj = E0 - slope * var0
         if var0_mean != varL_mean:
             slope = (el_mean - e0_mean) / (varL_mean - var0_mean)
             e_proj = e0_mean - slope * var0_mean
         else:
-            e_proj = e0_mean # Sécurité si la variance est identique
-            
-        # Ajouter la ligne aux données
+            e_proj = np.nan
+
         table_data.append({
+            "run": run_name,
             "vmc_it": vmc_it,
             "energy VMC": e0_mean,
             "var VMC": var0_mean,
             "sem VMC": sem_e0,
             "energy lanczos": el_mean,
             "var lanczos": varL_mean,
-            "sem lanczos": sem_el
+            "sem lanczos": sem_el,
+            "energy zero-var": e_proj,
         })
-        
-    # Créer le DataFrame Pandas
+
     df = pd.DataFrame(table_data)
-    
-    # Trier par le nombre d'itérations (optionnel mais plus propre)
+
     try:
         df = df.sort_values(by="vmc_it").reset_index(drop=True)
-    except Exception:
-        pass # Si vmc_it contient des strings qui ne se trient pas bien, on ignore
-        
+    except TypeError:
+        pass  # vmc_it mélange nombres et chaînes : on garde l'ordre de chargement
+
     return df
 
-import numpy as np
 
 def moyenne_glissante_convolve(data, window_size):
     """
