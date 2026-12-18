@@ -18,13 +18,11 @@ def read_requirements():
         return [re.split(r"[<>=!~ ]", l.strip())[0].lower() for l in f if l.strip() and not l.startswith("#")]
 
 
-@pytest.mark.xfail(strict=True, reason="requirements.txt liste 'json' (module standard) : `pip install -r` échoue.")
 def test_requirements_has_no_stdlib_module():
     stdlib = set(sys.stdlib_module_names)
     assert not [r for r in read_requirements() if r in stdlib]
 
 
-@pytest.mark.xfail(strict=True, reason="flax (lancoz_alpha_opt) et pandas (utils) sont importés mais absents de requirements.txt.")
 def test_requirements_cover_direct_imports():
     reqs = set(read_requirements())
     assert {"flax", "pandas"} <= reqs
@@ -50,7 +48,7 @@ def test_src_modules_importable():
         importlib.import_module(mod)
 
 
-BROKEN = {"src.plot_VMC"}   # n'existe plus (renommé src/plot_VMC_old.py, contenu déplacé dans src/plot/)
+BROKEN = {"src.plot_VMC"}   # supprimé : les figures sont dans src/plot/
 
 
 @pytest.mark.parametrize("nb,module", [x for x in notebook_src_imports() if x[1] not in BROKEN])
@@ -58,12 +56,16 @@ def test_notebook_imports_resolve(nb, module):
     importlib.import_module(module)
 
 
-@pytest.mark.xfail(strict=True, reason="Notebooks 2D-*/2d-4x4-*.ipynb, kagome, triangulaire et 1D-frustrated/frustrated-krylov importent src.plot_VMC qui n'existe plus.")
 def test_notebooks_do_not_import_removed_module():
     assert not [x for x in notebook_src_imports() if x[1] in BROKEN]
 
 
-@pytest.mark.xfail(strict=True, reason="notebook/2D-kagome : `nk.grapk.Kagome()` (faute de frappe, et Kagome attend `extent`).")
 def test_no_obvious_typo_in_notebooks():
     for nb in glob.glob(os.path.join(ROOT, "notebook", "*", "*.ipynb")):
         assert "nk.grapk" not in open(nb).read(), nb
+
+
+def test_readme_has_no_leftover_assistant_text():
+    readme = open(os.path.join(ROOT, "README.md")).read()
+    assert "Voici une proposition" not in readme
+    assert readme.count("## 🚀 Features") == 1
