@@ -11,14 +11,16 @@ def compute_lanczos_landscape(vs_init, ha, h2, alphas_to_test, n_mcmc_steps=500)
     for _ in tqdm(range(n_mcmc_steps), desc="MCMC Sampling & Reweighting"):
         vs_init.sample()
         
-        eloc_np = np.array(vs_init.local_estimators(ha)).real
-        h2loc_np = np.array(vs_init.local_estimators(h2)).real
+        # Keep the full complex local estimators (complex wavefunctions).
+        eloc_np = np.asarray(vs_init.local_estimators(ha)).reshape(-1)
+        h2loc_np = np.asarray(vs_init.local_estimators(h2)).reshape(-1)
         
         e_curve = []
         for a in alphas_to_test:
-            weights = (1.0 + a * eloc_np)**2
-            E_loc_1 = (eloc_np + a * h2loc_np) / (1.0 + a * eloc_np)
-            e_approx = np.sum(weights * E_loc_1) / np.sum(weights)
+            amp = 1.0 + a * eloc_np                     # psi_L(x) / psi(x)
+            weights = np.abs(amp)**2                    # |psi_L|^2 / |psi|^2
+            E_loc_1 = (eloc_np + a * h2loc_np) / amp    # local energy of psi_L
+            e_approx = np.real(np.sum(weights * E_loc_1)) / np.sum(weights)
             e_curve.append(e_approx)
             
         all_curves.append(e_curve)

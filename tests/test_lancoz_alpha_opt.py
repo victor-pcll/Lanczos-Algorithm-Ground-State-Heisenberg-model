@@ -7,7 +7,7 @@ import jax.numpy as jnp
 
 nk = pytest.importorskip("netket")
 
-from src.lancoz_alpha_opt import lanczos_ansatz, _logpsi_lanczos  # noqa: E402
+from src.lancoz_alpha_opt import lanczos_ansatz, _logpsi_lanczos, make_lanczos_apply_fun  # noqa: E402
 
 N = 6
 
@@ -76,37 +76,28 @@ def test_lanczos_mcstate_energy_matches_exact():
     np.testing.assert_allclose(vfull.expect(ha).mean.real, exact, rtol=1e-8)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason="Avec un RBM RÉEL (notebooks 1D-chain, 2D-hypercube, triangulaire), "
-    "_logpsi_lanczos crée lanczos_ansatz(dtype=float64) alors que alpha_init "
-    "par défaut est complexe (0.01+0j) : Flax récent évalue l'initialiseur et "
-    "lève TypeError. Correctif : dtype = dtype des variables, ou caster logpsi en complexe.",
-)
-def test_logpsi_lanczos_with_real_rbm():
+@pytest.mark.parametrize("alpha", [0.2, 1.5])
+def test_logpsi_lanczos_with_real_rbm(alpha):
+    """Régression : RBM réel (notebooks 1D-chain, 2D-hypercube). alpha = 1.5
+    rend certaines amplitudes 1 + alpha E_loc négatives -> log complexe."""
     g, hi, ha = heisenberg_chain()
     vs = nk.vqs.MCState(nk.sampler.MetropolisExchange(hi, graph=g),
                         nk.models.RBM(alpha=1), n_samples=64, seed=0)
     afun = lambda x: vs._apply_fun(vs.variables, x)
-    _, var = init_lanczos(0.2)
-    out = _logpsi_lanczos(afun, ha, var, hi.all_states())
-    assert np.all(np.isfinite(np.asarray(out)))
+    _, var = init_lanczos(alpha)
+    x = hi.all_states()
+    psi = np.exp(np.asarray(afun(x)))
+    psiL = np.exp(np.asarray(_logpsi_lanczos(afun, ha, var, x)))
+    H = np.asarray(ha.to_dense())
+    np.testing.assert_allclose(psiL, psi + alpha * (H @ psi), atol=1e-10)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=jax.errors.UnexpectedTracerError,
-    reason="Si l'opérateur NetKet n'a jamais été utilisé hors jit, son premier "
-    "get_conn_padded() a lieu sous trace JAX -> UnexpectedTracerError. Les notebooks "
-    "marchent car la VMC initiale 'prépare' l'opérateur. Fragile.",
-)
-def test_logpsi_lanczos_with_fresh_operator_under_jit():
+def test_make_lanczos_apply_fun_with_fresh_operator():
     g, hi, ha = heisenberg_chain(setup=False)
     vs = nk.vqs.MCState(nk.sampler.MetropolisExchange(hi, graph=g),
                         nk.models.RBM(alpha=1, param_dtype=complex), n_samples=64, seed=0)
     afun = lambda x: vs._apply_fun(vs.variables, x)
     _, var = init_lanczos(0.2)
-    f = nk.jax.HashablePartial(_logpsi_lanczos, afun, ha)
+    f = make_lanczos_apply_fun(afun, ha)
     vl = nk.vqs.MCState(vs.sampler, apply_fun=f, variables=var, n_samples=64)
-    vl.expect(ha)
+    assert np.isfinite(vl.expect(ha).mean.real)

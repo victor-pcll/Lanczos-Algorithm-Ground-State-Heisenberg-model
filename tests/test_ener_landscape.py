@@ -60,14 +60,8 @@ def test_landscape_minimum_is_krylov_energy(ha_h2):
     np.testing.assert_allclose(alphas[i], a_star, atol=2 * (alphas[1] - alphas[0]))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG connu (fonctions d'onde complexes, ex. J1-J2) : le reweighting "
-    "prend .real des estimateurs locaux et utilise (1 + a E_loc)^2 au lieu de "
-    "|1 + a E_loc|^2 et Re[E_loc,L]. Explication probable de l'écart SGD vs "
-    "reweighting observé en régime frustré (rapport, Fig. 5).",
-)
 def test_landscape_complex_wavefunction(toy_complex, ha_h2):
+    """Régression : poids |1 + a E_loc|^2 et partie réelle de E_loc,L."""
     ha, h2 = ha_h2
     vs = FakeVState(toy_complex.E_loc, toy_complex.H2_loc)
     alphas = np.linspace(-0.3, 0.3, 21)
