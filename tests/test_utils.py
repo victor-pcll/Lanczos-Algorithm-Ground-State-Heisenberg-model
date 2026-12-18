@@ -65,12 +65,6 @@ def test_J1J2_loader_keys_are_folder_names(two_runs):
     assert set(d["simulations"]) == {"run_a", "run_b"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="load_simulation_data indexe les runs par 'Run_{n_iter}' : deux runs "
-    "avec le même n_iter s'écrasent dans 'simulations' (mais restent dans X/Y_means). "
-    "Corrigé dans la variante _J1J2 (clé = nom du dossier).",
-)
 def test_load_simulation_data_same_n_iter_not_overwritten(tmp_path):
     a, b = str(tmp_path / "a"), str(tmp_path / "b")
     write_run(a, 100, [-7.0, -7.2], [0.4, 0.6], [-7.8, -7.6], [0.1, 0.3])
@@ -87,7 +81,11 @@ def test_create_results_table(two_runs):
     assert row["energy VMC"] == pytest.approx(-7.1 / L)
     assert row["energy lanczos"] == pytest.approx(-7.7 / L)
     assert row["var VMC"] == pytest.approx(0.5 / L)
-    assert {"sem VMC", "sem lanczos"} <= set(df.columns)
+    # SEM = std des répétitions / (L sqrt(n))
+    assert row["sem VMC"] == pytest.approx(np.std([-7.0, -7.2], ddof=1) / (L * np.sqrt(2)))
+    # extrapolation 2 points : E = E0 + slope (var - var0) évaluée en var = 0
+    slope = (-7.7 / L + 7.1 / L) / (0.2 / L - 0.5 / L)
+    assert row["energy zero-var"] == pytest.approx(-7.1 / L - slope * 0.5 / L)
 
 
 def test_moyenne_glissante():
