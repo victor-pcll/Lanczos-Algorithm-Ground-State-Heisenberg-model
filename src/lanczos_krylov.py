@@ -3,66 +3,23 @@ import jax
 
 @jax.jit
 def compute_EL(E_array, H2_array):
-    """Calculates Lanczos energy EL from any set of data arrays."""
-    mE = jnp.mean(E_array)
-    mH2 = jnp.mean(H2_array)
-    
+    """Lanczos energy E_L from local estimators E_loc(x) and (H^2)_loc(x).
+
+    Works for real AND complex local estimators (complex wavefunctions):
+    <(H-E0)^3> = E[ conj(eps) * nu ] with eps = E_loc - E0 and
+    nu = (H^2)_loc - 2 E0 E_loc + E0^2 the local estimator of (H-E0)^2.
+    """
+    mE = jnp.real(jnp.mean(E_array))
     eps = E_array - mE
     nu_vec = H2_array - 2 * mE * E_array + mE**2
-    
-    sig2 = jnp.mean(nu_vec)
+
+    sig2 = jnp.real(jnp.mean(nu_vec))
     sig = jnp.sqrt(sig2)
-    
-    mu3 = (jnp.mean(eps * nu_vec) - jnp.mean(eps) * jnp.mean(nu_vec)) / (sig**3)
+
+    mu3 = jnp.real(jnp.mean(jnp.conj(eps) * nu_vec)) / (sig**3)
 
     EL = mE + sig * (mu3 / 2 - jnp.sqrt(mu3**2 / 4 + 1))
     return EL
-
-@jax.jit
-def compute_Lanczos_energy_and_variance(E_loc, H2_loc):
-    """
-    Calcule l'énergie de Lanczos ET sa variance en utilisant la base de Krylov 2x2.
-    Utilise l'astuce de l'identité pour calculer <H^4> sans opérateur supplémentaire.
-    """
-    h1 = jnp.mean(E_loc)
-    h2 = jnp.mean(H2_loc)
-    h3 = jnp.mean(jnp.conj(E_loc) * H2_loc) 
-    h4 = jnp.mean(jnp.abs(H2_loc)**2)     
-    
-
-    v2 = h2 - h1**2
-    v = jnp.sqrt(jnp.maximum(v2, 1e-10))
-    
-    H_11 = (h3 - 2*h1*h2 + h1**3) / (v2 + 1e-10) + h1
-    
-    H_mat = jnp.array([
-        [h1, v], 
-        [v,  H_11]
-    ])
-    
-    eigenvalues, eigenvectors = jnp.linalg.eigh(H_mat)
-    eps = E_loc - h1
-    nu_vec = H2_loc - 2 * h1 * E_loc + h1**2
-    
-    sig2 = jnp.mean(nu_vec)
-    sig = jnp.sqrt(sig2)
-    
-    mu3 = (jnp.mean(eps * nu_vec) - jnp.mean(eps) * jnp.mean(nu_vec)) / (sig**3)
-
-    EL = h1 + sig * (mu3 / 2 - jnp.sqrt(mu3**2 / 4 + 1))
-    
-    u0 = eigenvectors[0, 0]
-    u1 = eigenvectors[1, 0]
-    
-    H2_00 = h2
-    H2_01 = (h3 - h1*h2) / (v + 1e-10)
-    H2_11 = (h4 - 2*h1*h3 + h1**2 * h2) / (v2 + 1e-10)
-
-    H2_L = (u0**2 * H2_00) + (2 * u0 * u1 * H2_01) + (u1**2 * H2_11)
-    
-    sigma2_L = H2_L - EL**2
-    
-    return EL, jnp.maximum(sigma2_L, 0.0)
 
 @jax.jit
 def compute_Lanczos_energy_and_variance_robust(E_loc, H2_loc):
@@ -115,9 +72,10 @@ def _compute_all_stats(E_loc_2d, H2_loc_2d):
     E_loc_1d = E_loc_2d.reshape(-1)
     H2_loc_1d = H2_loc_2d.reshape(-1)
 
-    e0 = jnp.mean(E_loc_2d)
+    e0 = jnp.real(jnp.mean(E_loc_1d))
     eL, sigma_eL = compute_Lanczos_energy_and_variance_robust(E_loc_1d, H2_loc_1d)
-    sigma_e0 = (jnp.mean(H2_loc_1d) - e0**2)
+    # variance <(H-E0)^2> (centred form, also valid for complex estimators)
+    sigma_e0 = jnp.real(jnp.mean(H2_loc_1d - 2 * e0 * E_loc_1d + e0**2))
     
     return eL, e0, sigma_e0, sigma_eL
 
@@ -127,8 +85,10 @@ def Krylov_method_with_bootstrap(vstate, ha):
     Fonction appelée dans ta boucle. Gère l'extraction des données puis
     délègue le calcul lourd à la fonction JITée.
     """
-    E_loc_2d = vstate.local_estimators(ha).real
-    H2_loc_2d = vstate.local_estimators(ha @ ha).real
+    # Do NOT take .real here: for complex wavefunctions (e.g. J1-J2 with a
+    # complex RBM) the imaginary parts enter <(H-E0)^3> and <(H-E0)^4>.
+    E_loc_2d = jnp.asarray(vstate.local_estimators(ha))
+    H2_loc_2d = jnp.asarray(vstate.local_estimators(ha @ ha))
     
     eL, e0, sigma_e0, sigma_eL = _compute_all_stats(
         E_loc_2d, H2_loc_2d
